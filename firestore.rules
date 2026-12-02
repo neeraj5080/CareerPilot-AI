@@ -1,0 +1,623 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check endpoint (read-only single doc)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringBounded(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNonEmptyStringBounded(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isStringListBounded(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    function isMapListBounded(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map);
+    }
+
+    // Validation helper: UserAccount
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isNonEmptyStringBounded(data.email, 254)
+        && isStringBounded(data.displayName, 120)
+        && (!data.keys().hasAny(['photoURL']) || isStringBounded(data.photoURL, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation helper: CandidateProfile
+    function isValidCandidateProfile(data) {
+      return data.keys().hasAll(['ownerId', 'fullName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'fullName', 'email', 'phone', 'location', 'headline', 'summary',
+          'githubUrl', 'linkedinUrl', 'portfolioUrl',
+          'targetRoles', 'preferredLocations', 'careerInterests',
+          'programmingLanguages', 'frameworksAndTools', 'technicalSkills',
+          'education', 'projects', 'experiences', 'certifications', 'achievements',
+          'rawResumeText', 'profileVersion', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.fullName, 120)
+        && (!data.keys().hasAny(['email']) || isStringBounded(data.email, 254))
+        && (!data.keys().hasAny(['phone']) || isStringBounded(data.phone, 40))
+        && (!data.keys().hasAny(['location']) || isStringBounded(data.location, 120))
+        && (!data.keys().hasAny(['headline']) || isStringBounded(data.headline, 200))
+        && (!data.keys().hasAny(['summary']) || isStringBounded(data.summary, 3000))
+        && (!data.keys().hasAny(['githubUrl']) || isStringBounded(data.githubUrl, 300))
+        && (!data.keys().hasAny(['linkedinUrl']) || isStringBounded(data.linkedinUrl, 300))
+        && (!data.keys().hasAny(['portfolioUrl']) || isStringBounded(data.portfolioUrl, 300))
+        && (!data.keys().hasAny(['targetRoles']) || isStringListBounded(data.targetRoles, 15))
+        && (!data.keys().hasAny(['preferredLocations']) || isStringListBounded(data.preferredLocations, 15))
+        && (!data.keys().hasAny(['careerInterests']) || isStringListBounded(data.careerInterests, 20))
+        && (!data.keys().hasAny(['programmingLanguages']) || isStringListBounded(data.programmingLanguages, 30))
+        && (!data.keys().hasAny(['frameworksAndTools']) || isStringListBounded(data.frameworksAndTools, 40))
+        && (!data.keys().hasAny(['technicalSkills']) || isStringListBounded(data.technicalSkills, 50))
+        && (!data.keys().hasAny(['education']) || isMapListBounded(data.education, 10))
+        && (!data.keys().hasAny(['projects']) || isMapListBounded(data.projects, 25))
+        && (!data.keys().hasAny(['experiences']) || isMapListBounded(data.experiences, 20))
+        && (!data.keys().hasAny(['certifications']) || isMapListBounded(data.certifications, 25))
+        && (!data.keys().hasAny(['achievements']) || isStringListBounded(data.achievements, 25))
+        && (!data.keys().hasAny(['rawResumeText']) || isStringBounded(data.rawResumeText, 40000))
+        && (!data.keys().hasAny(['profileVersion']) || (data.profileVersion is number && data.profileVersion >= 1 && data.profileVersion <= 100000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation helper: JobAnalysis
+    function isValidJobAnalysis(data) {
+      return data.keys().hasAll(['ownerId', 'companyName', 'jobTitle', 'sourceType', 'rawText', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'companyName', 'jobTitle', 'location', 'sourceType', 'sourceUrl', 'rawText',
+          'mandatorySkills', 'preferredSkills', 'responsibilities', 'experienceRequirements',
+          'educationRequirements', 'importantKeywords', 'qualifications', 'comparison',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isNonEmptyStringBounded(data.companyName, 160)
+        && isNonEmptyStringBounded(data.jobTitle, 160)
+        && (!data.keys().hasAny(['location']) || isStringBounded(data.location, 160))
+        && data.sourceType in ['paste', 'upload', 'url']
+        && (!data.keys().hasAny(['sourceUrl']) || isStringBounded(data.sourceUrl, 500))
+        && isNonEmptyStringBounded(data.rawText, 40000)
+        && (!data.keys().hasAny(['mandatorySkills']) || isStringListBounded(data.mandatorySkills, 50))
+        && (!data.keys().hasAny(['preferredSkills']) || isStringListBounded(data.preferredSkills, 50))
+        && (!data.keys().hasAny(['responsibilities']) || isStringListBounded(data.responsibilities, 40))
+        && (!data.keys().hasAny(['experienceRequirements']) || isStringListBounded(data.experienceRequirements, 20))
+        && (!data.keys().hasAny(['educationRequirements']) || isStringListBounded(data.educationRequirements, 20))
+        && (!data.keys().hasAny(['importantKeywords']) || isStringListBounded(data.importantKeywords, 50))
+        && (!data.keys().hasAny(['qualifications']) || isStringListBounded(data.qualifications, 30))
+        && (!data.keys().hasAny(['comparison']) || data.comparison is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation helper: CompanyResearchReport
+    function isValidCompanyResearch(data) {
+      return data.keys().hasAll(['ownerId', 'companyName', 'targetRole', 'overview', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'companyName', 'targetRole', 'jobId', 'overview', 'industry',
+          'productsAndServices', 'technologyContext', 'recentDevelopments',
+          'engineeringInfo', 'roleInfo', 'interviewPrepResources',
+          'unavailableInfoNotes', 'factsVsAnalysis', 'sources', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isNonEmptyStringBounded(data.companyName, 160)
+        && isNonEmptyStringBounded(data.targetRole, 160)
+        && (!data.keys().hasAny(['jobId']) || isStringBounded(data.jobId, 128))
+        && isNonEmptyStringBounded(data.overview, 5000)
+        && (!data.keys().hasAny(['industry']) || isStringBounded(data.industry, 200))
+        && (!data.keys().hasAny(['productsAndServices']) || isStringListBounded(data.productsAndServices, 25))
+        && (!data.keys().hasAny(['technologyContext']) || isStringListBounded(data.technologyContext, 30))
+        && (!data.keys().hasAny(['recentDevelopments']) || isStringListBounded(data.recentDevelopments, 20))
+        && (!data.keys().hasAny(['engineeringInfo']) || isStringBounded(data.engineeringInfo, 4000))
+        && (!data.keys().hasAny(['roleInfo']) || isStringBounded(data.roleInfo, 4000))
+        && (!data.keys().hasAny(['interviewPrepResources']) || isStringListBounded(data.interviewPrepResources, 20))
+        && (!data.keys().hasAny(['unavailableInfoNotes']) || isStringListBounded(data.unavailableInfoNotes, 20))
+        && (!data.keys().hasAny(['factsVsAnalysis']) || data.factsVsAnalysis is map)
+        && (!data.keys().hasAny(['sources']) || isMapListBounded(data.sources, 30))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation helper: ResumeVersion
+    function isValidResumeVersion(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'targetRole', 'versionNumber', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'jobId', 'companyName', 'targetRole', 'versionNumber', 'status',
+          'originalSummary', 'tailoredSummary', 'selectedExperiences', 'selectedProjects',
+          'skillsHighlighted', 'recommendedKeywords', 'changesComparison', 'factualGuardrailNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isNonEmptyStringBounded(data.title, 200)
+        && (!data.keys().hasAny(['jobId']) || isStringBounded(data.jobId, 128))
+        && (!data.keys().hasAny(['companyName']) || isStringBounded(data.companyName, 160))
+        && isNonEmptyStringBounded(data.targetRole, 160)
+        && data.versionNumber is number && data.versionNumber >= 1 && data.versionNumber <= 500
+        && data.status in ['draft', 'approved']
+        && (!data.keys().hasAny(['originalSummary']) || isStringBounded(data.originalSummary, 4000))
+        && (!data.keys().hasAny(['tailoredSummary']) || isStringBounded(data.tailoredSummary, 4000))
+        && (!data.keys().hasAny(['selectedExperiences']) || isMapListBounded(data.selectedExperiences, 20))
+        && (!data.keys().hasAny(['selectedProjects']) || isMapListBounded(data.selectedProjects, 25))
+        && (!data.keys().hasAny(['skillsHighlighted']) || isStringListBounded(data.skillsHighlighted, 60))
+        && (!data.keys().hasAny(['recommendedKeywords']) || isStringListBounded(data.recommendedKeywords, 50))
+        && (!data.keys().hasAny(['changesComparison']) || isMapListBounded(data.changesComparison, 40))
+        && (!data.keys().hasAny(['factualGuardrailNotes']) || isStringBounded(data.factualGuardrailNotes, 2000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation helper: InterviewSession
+    function isValidInterviewSession(data) {
+      return data.keys().hasAll(['ownerId', 'companyName', 'jobTitle', 'status', 'questions', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'jobId', 'companyName', 'jobTitle', 'status', 'questions', 'answers', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && (!data.keys().hasAny(['jobId']) || isStringBounded(data.jobId, 128))
+        && isNonEmptyStringBounded(data.companyName, 160)
+        && isNonEmptyStringBounded(data.jobTitle, 160)
+        && data.status in ['in_progress', 'completed']
+        && isMapListBounded(data.questions, 30)
+        && (!data.keys().hasAny(['answers']) || isMapListBounded(data.answers, 30))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation helper: Battlecard
+    function isValidBattlecard(data) {
+      return data.keys().hasAll(['ownerId', 'companyName', 'jobTitle', 'companyOverview', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'jobId', 'companyName', 'jobTitle', 'companyOverview',
+          'requiredSkills', 'matchingSkills', 'relevantProjects', 'technicalTopics',
+          'likelyQuestions', 'hrPrep', 'companyPrep', 'questionsToAsk', 'checklist',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && (!data.keys().hasAny(['jobId']) || isStringBounded(data.jobId, 128))
+        && isNonEmptyStringBounded(data.companyName, 160)
+        && isNonEmptyStringBounded(data.jobTitle, 160)
+        && isNonEmptyStringBounded(data.companyOverview, 3000)
+        && (!data.keys().hasAny(['requiredSkills']) || isStringListBounded(data.requiredSkills, 40))
+        && (!data.keys().hasAny(['matchingSkills']) || isStringListBounded(data.matchingSkills, 40))
+        && (!data.keys().hasAny(['relevantProjects']) || isMapListBounded(data.relevantProjects, 15))
+        && (!data.keys().hasAny(['technicalTopics']) || isStringListBounded(data.technicalTopics, 30))
+        && (!data.keys().hasAny(['likelyQuestions']) || isStringListBounded(data.likelyQuestions, 25))
+        && (!data.keys().hasAny(['hrPrep']) || isStringListBounded(data.hrPrep, 20))
+        && (!data.keys().hasAny(['companyPrep']) || isStringListBounded(data.companyPrep, 20))
+        && (!data.keys().hasAny(['questionsToAsk']) || isStringListBounded(data.questionsToAsk, 15))
+        && (!data.keys().hasAny(['checklist']) || isMapListBounded(data.checklist, 25))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation helper: MentorThread
+    function isValidMentorThread(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'lastMessagePreview', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isNonEmptyStringBounded(data.title, 200)
+        && (!data.keys().hasAny(['lastMessagePreview']) || isStringBounded(data.lastMessagePreview, 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation helper: MentorMessage
+    function isValidMentorMessage(data, threadId) {
+      return data.keys().hasAll(['ownerId', 'threadId', 'role', 'content', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'threadId', 'role', 'content', 'structuredAdvice', 'createdAt'])
+        && data.ownerId == request.auth.uid
+        && data.threadId == threadId
+        && data.role in ['user', 'mentor']
+        && isNonEmptyStringBounded(data.content, 15000)
+        && (!data.keys().hasAny(['structuredAdvice']) || data.structuredAdvice is map)
+        && data.createdAt is timestamp;
+    }
+
+    // Validation helper: PreparationTask
+    function isValidPreparationTask(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'category', 'jobId', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isNonEmptyStringBounded(data.title, 240)
+        && data.category in ['job_prep', 'resume', 'research', 'interview', 'profile']
+        && (!data.keys().hasAny(['jobId']) || isStringBounded(data.jobId, 128))
+        && data.status in ['pending', 'in_progress', 'completed']
+        && (!data.keys().hasAny(['notes']) || isStringBounded(data.notes, 2000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation helper: AgentRun (Central Career Coordinator Execution)
+    function isValidAgentRun(data) {
+      return data.keys().hasAll(['ownerId', 'goal', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'requestHash', 'goal', 'targetCompany', 'targetRole', 'deadline',
+          'status', 'currentPhase', 'executionPlan', 'contextSnapshot', 'traceEvents',
+          'specialistResults', 'consolidatedReport', 'error', 'startedAt', 'completedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && (!data.keys().hasAny(['requestHash']) || isStringBounded(data.requestHash, 128))
+        && isNonEmptyStringBounded(data.goal, 3000)
+        && (!data.keys().hasAny(['targetCompany']) || isStringBounded(data.targetCompany, 160))
+        && (!data.keys().hasAny(['targetRole']) || isStringBounded(data.targetRole, 160))
+        && (!data.keys().hasAny(['deadline']) || isStringBounded(data.deadline, 120))
+        && data.status in ['queued', 'running', 'completed', 'partially_completed', 'failed', 'cancelled']
+        && (!data.keys().hasAny(['currentPhase']) || isStringBounded(data.currentPhase, 120))
+        && (!data.keys().hasAny(['executionPlan']) || data.executionPlan is map)
+        && (!data.keys().hasAny(['contextSnapshot']) || data.contextSnapshot is map)
+        && (!data.keys().hasAny(['traceEvents']) || isMapListBounded(data.traceEvents, 80))
+        && (!data.keys().hasAny(['specialistResults']) || data.specialistResults is map)
+        && (!data.keys().hasAny(['consolidatedReport']) || data.consolidatedReport is map)
+        && (!data.keys().hasAny(['error']) || isStringBounded(data.error, 2000))
+        && (!data.keys().hasAny(['startedAt']) || isStringBounded(data.startedAt, 64))
+        && (!data.keys().hasAny(['completedAt']) || isStringBounded(data.completedAt, 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation helper: AgentThread (Unified Career Agent Workspace Thread)
+    function isValidAgentThread(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'activeRunId', 'runIds', 'targetCompany', 'targetRole',
+          'attachedResumeName', 'lastMessagePreview', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isNonEmptyStringBounded(data.title, 200)
+        && (!data.keys().hasAny(['activeRunId']) || isStringBounded(data.activeRunId, 128))
+        && (!data.keys().hasAny(['runIds']) || isStringListBounded(data.runIds, 50))
+        && (!data.keys().hasAny(['targetCompany']) || isStringBounded(data.targetCompany, 160))
+        && (!data.keys().hasAny(['targetRole']) || isStringBounded(data.targetRole, 160))
+        && (!data.keys().hasAny(['attachedResumeName']) || isStringBounded(data.attachedResumeName, 200))
+        && (!data.keys().hasAny(['lastMessagePreview']) || isStringBounded(data.lastMessagePreview, 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation helper: AgentThreadMessage
+    function isValidAgentThreadMessage(data, threadId) {
+      return data.keys().hasAll(['ownerId', 'threadId', 'role', 'content', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'threadId', 'role', 'content', 'runId', 'attachmentName',
+          'sourceUrl', 'structuredSummary', 'createdAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.threadId == threadId
+        && data.role in ['user', 'assistant']
+        && isNonEmptyStringBounded(data.content, 15000)
+        && (!data.keys().hasAny(['runId']) || isStringBounded(data.runId, 128))
+        && (!data.keys().hasAny(['attachmentName']) || isStringBounded(data.attachmentName, 200))
+        && (!data.keys().hasAny(['sourceUrl']) || isStringBounded(data.sourceUrl, 500))
+        && (!data.keys().hasAny(['structuredSummary']) || data.structuredSummary is map)
+        && data.createdAt is timestamp;
+    }
+
+    // User Account Document (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Candidate Profiles
+      match /profiles/{profileId} {
+        allow get: if isOwner(userId) && isValidId(profileId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(profileId)
+          && isValidCandidateProfile(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(profileId)
+          && isValidCandidateProfile(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'email', 'phone', 'location', 'headline', 'summary',
+            'githubUrl', 'linkedinUrl', 'portfolioUrl',
+            'targetRoles', 'preferredLocations', 'careerInterests',
+            'programmingLanguages', 'frameworksAndTools', 'technicalSkills',
+            'education', 'projects', 'experiences', 'certifications', 'achievements',
+            'rawResumeText', 'profileVersion', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(profileId);
+      }
+
+      // Job Analyses
+      match /jobs/{jobId} {
+        allow get: if isOwner(userId) && isValidId(jobId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(jobId)
+          && isValidJobAnalysis(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(jobId)
+          && isValidJobAnalysis(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'companyName', 'jobTitle', 'location', 'mandatorySkills', 'preferredSkills',
+            'responsibilities', 'experienceRequirements', 'educationRequirements',
+            'importantKeywords', 'qualifications', 'comparison', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(jobId);
+      }
+
+      // Company Research Reports
+      match /research/{researchId} {
+        allow get: if isOwner(userId) && isValidId(researchId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(researchId)
+          && isValidCompanyResearch(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(researchId)
+          && isValidCompanyResearch(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'overview', 'industry', 'productsAndServices', 'technologyContext',
+            'recentDevelopments', 'engineeringInfo', 'roleInfo',
+            'interviewPrepResources', 'unavailableInfoNotes', 'factsVsAnalysis',
+            'sources', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(researchId);
+      }
+
+      // Tailored Resume Versions
+      match /resumes/{resumeId} {
+        allow get: if isOwner(userId) && isValidId(resumeId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(resumeId)
+          && isValidResumeVersion(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(resumeId)
+          && isValidResumeVersion(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (existing().status == 'draft' && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'tailoredSummary', 'selectedExperiences', 'selectedProjects',
+              'skillsHighlighted', 'recommendedKeywords', 'changesComparison',
+              'factualGuardrailNotes', 'status', 'updatedAt'
+            ])) ||
+            (existing().status == 'approved' && incoming().status == 'approved' && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'updatedAt'
+            ]))
+          );
+        allow delete: if isOwner(userId) && isValidId(resumeId);
+      }
+
+      // Interview Practice Sessions
+      match /interviews/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(sessionId)
+          && isValidInterviewSession(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(sessionId)
+          && isValidInterviewSession(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status != 'completed'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['answers', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      // Interview Battlecards
+      match /battlecards/{cardId} {
+        allow get: if isOwner(userId) && isValidId(cardId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(cardId)
+          && isValidBattlecard(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(cardId)
+          && isValidBattlecard(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'companyOverview', 'requiredSkills', 'matchingSkills', 'relevantProjects',
+            'technicalTopics', 'likelyQuestions', 'hrPrep', 'companyPrep',
+            'questionsToAsk', 'checklist', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(cardId);
+      }
+
+      // Career Mentor Threads
+      match /mentorThreads/{threadId} {
+        allow get: if isOwner(userId) && isValidId(threadId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(threadId)
+          && isValidMentorThread(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(threadId)
+          && isValidMentorThread(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lastMessagePreview', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(threadId);
+
+        // Mentor Messages Subcollection (Master Gate checks parent thread)
+        match /messages/{messageId} {
+          allow get: if isOwner(userId)
+            && isValidId(threadId)
+            && isValidId(messageId)
+            && get(/databases/$(database)/documents/users/$(userId)/mentorThreads/$(threadId)).data.ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && existing().ownerId == request.auth.uid && existing().threadId == threadId;
+          allow create: if isOwner(userId)
+            && isValidId(threadId)
+            && isValidId(messageId)
+            && isValidMentorMessage(incoming(), threadId)
+            && incoming().createdAt == request.time
+            && get(/databases/$(database)/documents/users/$(userId)/mentorThreads/$(threadId)).data.ownerId == request.auth.uid;
+          allow update: if false;
+          allow delete: if isOwner(userId)
+            && isValidId(threadId)
+            && isValidId(messageId)
+            && get(/databases/$(database)/documents/users/$(userId)/mentorThreads/$(threadId)).data.ownerId == request.auth.uid;
+        }
+      }
+
+      // Preparation Tasks
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(taskId)
+          && isValidPreparationTask(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(taskId)
+          && isValidPreparationTask(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'status', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // Career Coordinator Agent Runs
+      match /agentRuns/{runId} {
+        allow get: if isOwner(userId) && isValidId(runId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(runId)
+          && isValidAgentRun(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(runId)
+          && isValidAgentRun(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'currentPhase', 'executionPlan', 'contextSnapshot', 'traceEvents',
+            'specialistResults', 'consolidatedReport', 'error', 'completedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(runId);
+      }
+
+      // Unified Career Agent Workspace Threads
+      match /agentThreads/{threadId} {
+        allow get: if isOwner(userId) && isValidId(threadId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(threadId)
+          && isValidAgentThread(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(threadId)
+          && isValidAgentThread(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'activeRunId', 'runIds', 'targetCompany', 'targetRole',
+            'attachedResumeName', 'lastMessagePreview', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(threadId);
+
+        // Thread Messages Subcollection (Master Gate checks parent thread)
+        match /messages/{messageId} {
+          allow get: if isOwner(userId)
+            && isValidId(threadId)
+            && isValidId(messageId)
+            && get(/databases/$(database)/documents/users/$(userId)/agentThreads/$(threadId)).data.ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && existing().ownerId == request.auth.uid && existing().threadId == threadId;
+          allow create: if isOwner(userId)
+            && isValidId(threadId)
+            && isValidId(messageId)
+            && isValidAgentThreadMessage(incoming(), threadId)
+            && incoming().createdAt == request.time
+            && get(/databases/$(database)/documents/users/$(userId)/agentThreads/$(threadId)).data.ownerId == request.auth.uid;
+          allow update: if false;
+          allow delete: if isOwner(userId)
+            && isValidId(threadId)
+            && isValidId(messageId)
+            && get(/databases/$(database)/documents/users/$(userId)/agentThreads/$(threadId)).data.ownerId == request.auth.uid;
+        }
+      }
+    }
+  }
+}

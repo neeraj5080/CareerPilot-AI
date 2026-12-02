@@ -1,0 +1,328 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user account metadata isolated to the owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "CandidateProfile": {
+      "title": "CandidateProfile",
+      "description": "Structured candidate profile shared across all NextRole AI agents.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 254 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "location": { "type": "string", "maxLength": 120 },
+        "headline": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 3000 },
+        "githubUrl": { "type": "string", "maxLength": 300 },
+        "linkedinUrl": { "type": "string", "maxLength": 300 },
+        "portfolioUrl": { "type": "string", "maxLength": 300 },
+        "targetRoles": { "type": "array", "description": "Max 15 items" },
+        "preferredLocations": { "type": "array", "description": "Max 15 items" },
+        "careerInterests": { "type": "array", "description": "Max 20 items" },
+        "programmingLanguages": { "type": "array", "description": "Max 30 items" },
+        "frameworksAndTools": { "type": "array", "description": "Max 40 items" },
+        "technicalSkills": { "type": "array", "description": "Max 50 items" },
+        "education": { "type": "array", "description": "Max 10 entries" },
+        "projects": { "type": "array", "description": "Max 25 entries" },
+        "experiences": { "type": "array", "description": "Max 20 entries" },
+        "certifications": { "type": "array", "description": "Max 25 entries" },
+        "achievements": { "type": "array", "description": "Max 25 entries" },
+        "rawResumeText": { "type": "string", "maxLength": 40000 },
+        "profileVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "fullName", "createdAt", "updatedAt"]
+    },
+    "JobAnalysis": {
+      "title": "JobAnalysis",
+      "description": "Parsed job description and candidate alignment analysis.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "jobTitle": { "type": "string", "maxLength": 160 },
+        "location": { "type": "string", "maxLength": 160 },
+        "sourceType": { "type": "string", "enum": ["paste", "upload", "url"] },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "rawText": { "type": "string", "maxLength": 40000 },
+        "mandatorySkills": { "type": "array" },
+        "preferredSkills": { "type": "array" },
+        "responsibilities": { "type": "array" },
+        "experienceRequirements": { "type": "array" },
+        "educationRequirements": { "type": "array" },
+        "importantKeywords": { "type": "array" },
+        "qualifications": { "type": "array" },
+        "comparison": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyName", "jobTitle", "sourceType", "rawText", "createdAt", "updatedAt"]
+    },
+    "CompanyResearchReport": {
+      "title": "CompanyResearchReport",
+      "description": "Sourced company and hiring intelligence report.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "targetRole": { "type": "string", "maxLength": 160 },
+        "jobId": { "type": "string", "maxLength": 128 },
+        "overview": { "type": "string", "maxLength": 5000 },
+        "industry": { "type": "string", "maxLength": 200 },
+        "productsAndServices": { "type": "array" },
+        "technologyContext": { "type": "array" },
+        "recentDevelopments": { "type": "array" },
+        "engineeringInfo": { "type": "string", "maxLength": 4000 },
+        "roleInfo": { "type": "string", "maxLength": 4000 },
+        "interviewPrepResources": { "type": "array" },
+        "unavailableInfoNotes": { "type": "array" },
+        "factsVsAnalysis": { "type": "object" },
+        "sources": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyName", "targetRole", "overview", "createdAt", "updatedAt"]
+    },
+    "ResumeVersion": {
+      "title": "ResumeVersion",
+      "description": "Job-specific tailored resume draft or approved version.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "jobId": { "type": "string", "maxLength": 128 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "targetRole": { "type": "string", "maxLength": 160 },
+        "versionNumber": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "approved"] },
+        "originalSummary": { "type": "string", "maxLength": 4000 },
+        "tailoredSummary": { "type": "string", "maxLength": 4000 },
+        "selectedExperiences": { "type": "array" },
+        "selectedProjects": { "type": "array" },
+        "skillsHighlighted": { "type": "array" },
+        "recommendedKeywords": { "type": "array" },
+        "changesComparison": { "type": "array" },
+        "factualGuardrailNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "targetRole", "versionNumber", "status", "createdAt", "updatedAt"]
+    },
+    "InterviewSession": {
+      "title": "InterviewSession",
+      "description": "Interactive interview practice session with questions and evaluations.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "maxLength": 128 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "jobTitle": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["in_progress", "completed"] },
+        "questions": { "type": "array" },
+        "answers": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyName", "jobTitle", "status", "questions", "createdAt", "updatedAt"]
+    },
+    "Battlecard": {
+      "title": "Battlecard",
+      "description": "Compact interview-day preparation sheet.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "maxLength": 128 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "jobTitle": { "type": "string", "maxLength": 160 },
+        "companyOverview": { "type": "string", "maxLength": 3000 },
+        "requiredSkills": { "type": "array" },
+        "matchingSkills": { "type": "array" },
+        "relevantProjects": { "type": "array" },
+        "technicalTopics": { "type": "array" },
+        "likelyQuestions": { "type": "array" },
+        "hrPrep": { "type": "array" },
+        "companyPrep": { "type": "array" },
+        "questionsToAsk": { "type": "array" },
+        "checklist": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyName", "jobTitle", "companyOverview", "createdAt", "updatedAt"]
+    },
+    "MentorThread": {
+      "title": "MentorThread",
+      "description": "Career mentor conversation thread metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "lastMessagePreview": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "createdAt", "updatedAt"]
+    },
+    "MentorMessage": {
+      "title": "MentorMessage",
+      "description": "Individual message in a career mentor thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "threadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "mentor"] },
+        "content": { "type": "string", "maxLength": 15000 },
+        "structuredAdvice": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "threadId", "role", "content", "createdAt"]
+    },
+    "PreparationTask": {
+      "title": "PreparationTask",
+      "description": "Actionable preparation task linked to candidate preparation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "enum": ["job_prep", "resume", "research", "interview", "profile"] },
+        "jobId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "completed"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "status", "createdAt", "updatedAt"]
+    },
+    "AgentRun": {
+      "title": "AgentRun",
+      "description": "Stateful Career Coordinator Agent execution record with trace, snapshot, specialist results, and consolidated report.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestHash": { "type": "string", "maxLength": 128 },
+        "goal": { "type": "string", "maxLength": 3000 },
+        "targetCompany": { "type": "string", "maxLength": 160 },
+        "targetRole": { "type": "string", "maxLength": 160 },
+        "deadline": { "type": "string", "maxLength": 120 },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "running", "completed", "partially_completed", "failed", "cancelled"]
+        },
+        "currentPhase": { "type": "string", "maxLength": 120 },
+        "executionPlan": { "type": "object" },
+        "contextSnapshot": { "type": "object" },
+        "traceEvents": { "type": "array", "description": "Max 80 trace events" },
+        "specialistResults": { "type": "object" },
+        "consolidatedReport": { "type": "object" },
+        "error": { "type": "string", "maxLength": 2000 },
+        "startedAt": { "type": "string", "maxLength": 64 },
+        "completedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "goal", "status", "createdAt", "updatedAt"]
+    },
+    "AgentThread": {
+      "title": "AgentThread",
+      "description": "Persistent workspace conversation thread linking user prompts, follow-ups, agent runs, and generated artifacts.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "activeRunId": { "type": "string", "maxLength": 128 },
+        "runIds": { "type": "array", "description": "Max 50 linked agentRun IDs" },
+        "targetCompany": { "type": "string", "maxLength": 160 },
+        "targetRole": { "type": "string", "maxLength": 160 },
+        "attachedResumeName": { "type": "string", "maxLength": 200 },
+        "lastMessagePreview": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "createdAt", "updatedAt"]
+    },
+    "AgentThreadMessage": {
+      "title": "AgentThreadMessage",
+      "description": "Individual user or Career Agent message inside an AgentThread.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "threadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 15000 },
+        "runId": { "type": "string", "maxLength": 128 },
+        "attachmentName": { "type": "string", "maxLength": 200 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "structuredSummary": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "threadId", "role", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account document."
+    },
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/CandidateProfile" },
+      "description": "Structured candidate profile documents."
+    },
+    "/users/{userId}/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobAnalysis" },
+      "description": "Job description analyses."
+    },
+    "/users/{userId}/research/{researchId}": {
+      "schema": { "$ref": "#/entities/CompanyResearchReport" },
+      "description": "Sourced company research reports."
+    },
+    "/users/{userId}/resumes/{resumeId}": {
+      "schema": { "$ref": "#/entities/ResumeVersion" },
+      "description": "Tailored resume versions."
+    },
+    "/users/{userId}/interviews/{sessionId}": {
+      "schema": { "$ref": "#/entities/InterviewSession" },
+      "description": "Interview coaching practice sessions."
+    },
+    "/users/{userId}/battlecards/{cardId}": {
+      "schema": { "$ref": "#/entities/Battlecard" },
+      "description": "Interview day battlecards."
+    },
+    "/users/{userId}/mentorThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/MentorThread" },
+      "description": "Career mentor conversation threads."
+    },
+    "/users/{userId}/mentorThreads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/MentorMessage" },
+      "description": "Messages within a career mentor thread."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PreparationTask" },
+      "description": "Candidate preparation tasks."
+    },
+    "/users/{userId}/agentRuns/{runId}": {
+      "schema": { "$ref": "#/entities/AgentRun" },
+      "description": "Persistent Career Coordinator Agent runs, traces, snapshots, and reports."
+    },
+    "/users/{userId}/agentThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/AgentThread" },
+      "description": "Workspace conversation threads for the unified Career Agent interface."
+    },
+    "/users/{userId}/agentThreads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AgentThreadMessage" },
+      "description": "Messages belonging to a Career Agent workspace thread."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "NextRole AI",
+  "description": "Your Intelligent AI Career Preparation Platform — candidate profile, job analysis, sourced company research, skill gap analyzer, factual resume tailoring, interview coach, battlecards, and AI career mentor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
